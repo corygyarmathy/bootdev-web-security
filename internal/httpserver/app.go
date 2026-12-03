@@ -238,6 +238,7 @@ func New(database *sql.DB, logger *logging.Logger, options Options) (*Applicatio
 		cspNonce,
 		recoverPanics(logger, renderer),
 		noSniff,
+		validateRequestOrigin(options.AppOrigin, renderer),
 	)
 	return &Application{Handler: handler, publicRoot: publicRoot}, nil
 }
