@@ -30,16 +30,14 @@ func applyMiddleware(handler http.Handler, middlewareChain ...middleware) http.H
 	return handler
 }
 
-func permissiveCORS(next http.Handler) http.Handler {
+func restrictiveCORS(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
-		if origin := request.Header.Get("Origin"); origin != "" {
-			responseWriter.Header().Set("Access-Control-Allow-Origin", origin)
-			responseWriter.Header().Set("Access-Control-Allow-Credentials", "true")
-			responseWriter.Header().Set("Vary", "Origin")
+		if request.Method == http.MethodGet && request.URL.Path == "/api/products" {
+			responseWriter.Header().Set("Access-Control-Allow-Origin", "*")
 		}
-		if request.Method == http.MethodOptions {
-			responseWriter.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-			responseWriter.Header().Set("Access-Control-Allow-Headers", request.Header.Get("Access-Control-Request-Headers"))
+		if request.Method == http.MethodOptions && request.URL.Path == "/api/products" {
+			responseWriter.Header().Set("Access-Control-Allow-Methods", http.MethodGet)
+			responseWriter.Header().Set("Access-Control-Allow-Origin", "*")
 			responseWriter.WriteHeader(http.StatusNoContent)
 			return
 		}
