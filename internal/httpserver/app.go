@@ -235,10 +235,8 @@ func New(database *sql.DB, logger *logging.Logger, options Options) (*Applicatio
 
 	handler := applyMiddleware(
 		mainMux,
-		cspNonce,
-		contentSecurityPolicy,
+		securityHeaders,
 		recoverPanics(logger, renderer),
-		noSniff,
 		validateRequestOrigin(options.AppOrigin, renderer),
 	)
 	return &Application{Handler: handler, publicRoot: publicRoot}, nil

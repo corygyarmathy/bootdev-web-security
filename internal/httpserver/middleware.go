@@ -45,21 +45,38 @@ func restrictiveCORS(next http.Handler) http.Handler {
 	})
 }
 
-func contentSecurityPolicy(next http.Handler) http.Handler {
+func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
-		respNonce := httpx.CSPNonce(request.Context())
-		responseWriter.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'nonce-"+respNonce+"'; style-src 'self'; img-src 'self' data:; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self';")
-		responseWriter.Header().Set("X-Frame-Options", "SAMEORIGIN")
-		responseWriter.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
-		next.ServeHTTP(responseWriter, request)
-	})
-}
+		// req. nonce
+		nonceBytes := make([]byte, 16)
+		if _, err := rand.Read(nonceBytes); err != nil {
+			http.Error(responseWriter, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+			return
+		}
+		nonce := base64.StdEncoding.EncodeToString(nonceBytes)
+		request = request.WithContext(httpx.WithCSPNonce(request.Context(), nonce))
 
-func noSniff(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
+		// policies + options
+		responseWriter.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'nonce-"+nonce+"'; style-src 'self'; img-src 'self' data:; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self';")
+		responseWriter.Header().Set("X-Frame-Options", "SAMEORIGIN")
 		responseWriter.Header().Set("X-Content-Type-Options", "nosniff")
+		responseWriter.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		responseWriter.Header().Set("Cross-Origin-Opener-Policy", "same-origin")
+		responseWriter.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
+		responseWriter.Header().Set("Origin-Agent-Cluster", "?1")
+		responseWriter.Header().Set("X-DNS-Prefetch-Control", "off")
+		responseWriter.Header().Set("X-Download-Options", "noopen")
+		responseWriter.Header().Set("X-Permitted-Cross-Domain-Policies", "none")
+		responseWriter.Header().Set("X-XSS-Protection", "0")
+
+		// exceptions
+		if request.URL.Path == "/shipping-widget.css" || request.URL.Path == "/shipping-widget.js" {
+			responseWriter.Header().Set("Cross-Origin-Resource-Policy", "cross-origin")
+		}
+
 		next.ServeHTTP(responseWriter, request)
 	})
+
 }
 
 func validateRequestOrigin(appOrigin string, renderer *templates.Renderer) middleware {
@@ -89,19 +106,6 @@ func validateRequestOrigin(appOrigin string, renderer *templates.Renderer) middl
 			}
 		})
 	}
-}
-
-func cspNonce(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
-		nonceBytes := make([]byte, 16)
-		if _, err := rand.Read(nonceBytes); err != nil {
-			http.Error(responseWriter, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
-			return
-		}
-		nonce := base64.StdEncoding.EncodeToString(nonceBytes)
-		request = request.WithContext(httpx.WithCSPNonce(request.Context(), nonce))
-		next.ServeHTTP(responseWriter, request)
-	})
 }
 
 func recoverPanics(logger *logging.Logger, renderer *templates.Renderer) middleware {
