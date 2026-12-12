@@ -32,13 +32,14 @@ type Handler struct {
 	uploadDirectory    string
 	maxUploadBytes     int64
 	downloadSigningKey [32]byte
+	trustedProxyHops   int
 	now                func() time.Time
 }
 
-func NewHandler(accountStore *accounts.Store, store *Store, renderer *templates.Renderer, logger *logging.Logger, encryptionKeyring Keyring, uploadDirectory string, maxUploadBytes int64, downloadSigningKey [32]byte) *Handler {
+func NewHandler(accountStore *accounts.Store, store *Store, renderer *templates.Renderer, logger *logging.Logger, encryptionKeyring Keyring, uploadDirectory string, maxUploadBytes int64, downloadSigningKey [32]byte, trustedProxyHops int) *Handler {
 	return &Handler{
 		accountStore: accountStore, store: store, renderer: renderer, logger: logger, encryptionKeyring: encryptionKeyring,
-		uploadDirectory: uploadDirectory, maxUploadBytes: maxUploadBytes, downloadSigningKey: downloadSigningKey, now: time.Now,
+		uploadDirectory: uploadDirectory, maxUploadBytes: maxUploadBytes, downloadSigningKey: downloadSigningKey, trustedProxyHops: trustedProxyHops, now: time.Now,
 	}
 }
 
