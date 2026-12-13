@@ -213,7 +213,7 @@ func New(database *sql.DB, logger *logging.Logger, options Options) (*Applicatio
 		}
 	})
 
-	dynamicHandler := restrictiveCORS(dynamicMux)
+	dynamicHandler := validateRequestOrigin(options.AppOrigin, renderer)(dynamicMux)
 
 	mainMux := http.NewServeMux()
 	mainMux.HandleFunc("GET /health", func(responseWriter http.ResponseWriter, _ *http.Request) {
@@ -235,7 +235,6 @@ func New(database *sql.DB, logger *logging.Logger, options Options) (*Applicatio
 		mainMux,
 		securityHeaders,
 		recoverPanics(logger, renderer),
-		validateRequestOrigin(options.AppOrigin, renderer),
 	)
 	return &Application{Handler: handler, publicRoot: publicRoot}, nil
 }
