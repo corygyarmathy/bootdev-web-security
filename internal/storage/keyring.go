@@ -62,11 +62,62 @@ func (keyring *Keyring) ActiveVersion() string {
 }
 
 func (keyring *Keyring) Encrypt(plaintext []byte) (string, error) {
-	return string(plaintext), nil
+	if _, err := requireKeyring(keyring); err != nil {
+		return "", err
+	}
+
+	activeKey, ok := keyring.keys[keyring.ActiveVersion()]
+	if !ok {
+		return "", fmt.Errorf("missing key for the active version: %v", keyring.ActiveVersion())
+	}
+
+	encPayload, err := Encrypt(plaintext, activeKey)
+	if err != nil {
+		return "", err
+	}
+
+	verEncPayload := versionedEncryptedPayload{
+		KeyVersion: keyring.ActiveVersion(),
+		Nonce:      encPayload.Nonce,
+		AuthTag:    encPayload.AuthTag,
+		Ciphertext: encPayload.Ciphertext,
+	}
+
+	serialized, err := serializeEncryptedPayload(verEncPayload)
+	if err != nil {
+		return "", err
+	}
+
+	return serialized, nil
 }
 
 func (keyring *Keyring) Decrypt(serialized string) ([]byte, error) {
-	return []byte(serialized), nil
+	if _, err := requireKeyring(keyring); err != nil {
+		return nil, err
+	}
+
+	verEncPayload, err := deserializeEncryptedPayload(serialized)
+	if err != nil {
+		return nil, err
+	}
+
+	normalizedVersion := strings.ToLower(strings.TrimSpace(verEncPayload.KeyVersion))
+	if !keyVersionPattern.MatchString(normalizedVersion) {
+		return nil, fmt.Errorf("invalid encryption key version: %s", verEncPayload.KeyVersion)
+	}
+
+	encPayload := EncryptedPayload{
+		Nonce:      verEncPayload.Nonce,
+		AuthTag:    verEncPayload.AuthTag,
+		Ciphertext: verEncPayload.Ciphertext,
+	}
+
+	key, ok := keyring.keys[normalizedVersion]
+	if !ok {
+		return nil, fmt.Errorf("missing key for the given version: %v", normalizedVersion)
+	}
+
+	return Decrypt(encPayload, key)
 }
 
 func requireKeyring(keyring *Keyring) (*Keyring, error) {
