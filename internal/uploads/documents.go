@@ -59,12 +59,22 @@ func detectDocumentType(contents []byte) (string, string, bool) {
 	return "", "", false
 }
 
-func encryptDocument(contents []byte, _ Keyring) (string, bool, error) {
-	return string(contents), false, nil
+func encryptDocument(contents []byte, keyring Keyring) (string, bool, error) {
+	encContents, err := keyring.Encrypt(contents)
+	if err != nil {
+		return "", false, err
+	}
+
+	return encContents, true, nil
 }
 
-func decryptDocument(storedContents string, _ Keyring) ([]byte, error) {
-	return []byte(storedContents), nil
+func decryptDocument(storedContents string, keyring Keyring) ([]byte, error) {
+	decContents, err := keyring.Decrypt(storedContents)
+	if err != nil {
+		return nil, err
+	}
+
+	return decContents, nil
 }
 
 func writeDocument(storagePath, storedContents string, encrypted bool) error {
