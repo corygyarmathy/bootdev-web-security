@@ -138,6 +138,7 @@ func (handler *Handler) Products(responseWriter http.ResponseWriter, request *ht
 		})
 	}
 
+	responseWriter.Header().Set("Access-Control-Allow-Origin", "*")
 	httpx.RespondWithJSON(responseWriter, http.StatusOK, map[string]any{"products": productResponses})
 }
 
