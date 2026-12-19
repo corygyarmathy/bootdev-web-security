@@ -118,28 +118,31 @@ func (handler *Handler) Order(responseWriter http.ResponseWriter, request *http.
 	httpx.RespondWithJSON(responseWriter, http.StatusOK, map[string]any{"order": orderResp, "items": itemResponses})
 }
 
-func (handler *Handler) Products(responseWriter http.ResponseWriter, request *http.Request) {
-	products, err := handler.productStore.ListProducts(
-		request.Context(),
-		handler.maxProductResults,
-	)
-	if err != nil {
-		handler.internalError(responseWriter, request, err)
-		return
-	}
-	productResponses := make([]productResponse, 0, len(products))
-	for _, p := range products {
-		productResponses = append(productResponses, productResponse{
-			ID:          p.ID,
-			Name:        p.Name,
-			Description: p.Description,
-			ImagePath:   p.ImagePath,
-			PriceCents:  p.PriceCents,
-		})
-	}
+func (handler *Handler) Products(maxPublicProductResults int64) http.HandlerFunc {
+	return func(responseWriter http.ResponseWriter, request *http.Request) {
 
-	responseWriter.Header().Set("Access-Control-Allow-Origin", "*")
-	httpx.RespondWithJSON(responseWriter, http.StatusOK, map[string]any{"products": productResponses})
+		products, err := handler.productStore.ListProducts(
+			request.Context(),
+			maxPublicProductResults,
+		)
+		if err != nil {
+			handler.internalError(responseWriter, request, err)
+			return
+		}
+		productResponses := make([]productResponse, 0, len(products))
+		for _, p := range products {
+			productResponses = append(productResponses, productResponse{
+				ID:          p.ID,
+				Name:        p.Name,
+				Description: p.Description,
+				ImagePath:   p.ImagePath,
+				PriceCents:  p.PriceCents,
+			})
+		}
+
+		responseWriter.Header().Set("Access-Control-Allow-Origin", "*")
+		httpx.RespondWithJSON(responseWriter, http.StatusOK, map[string]any{"products": productResponses})
+	}
 }
 
 func (handler *Handler) WarehouseOrders(responseWriter http.ResponseWriter, request *http.Request) {

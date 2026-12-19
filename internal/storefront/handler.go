@@ -79,61 +79,65 @@ func NewHandler(store *Store, accountStore *accounts.Store, renderer *templates.
 	}
 }
 
-func (handler *Handler) Storefront(responseWriter http.ResponseWriter, request *http.Request) {
-	current, cartQuantities, ok := handler.requestContext(responseWriter, request)
-	if !ok {
-		return
-	}
-	products, err := handler.store.ListProducts(request.Context(), handler.maxProductResults)
-	if err != nil {
-		handler.internalError(responseWriter, request, err)
-		return
-	}
-
-	view := storefrontView{
-		Title:    "Bearly Secure",
-		Current:  current,
-		Products: makeProductCards(products, cartQuantities, csrfToken(current)),
-	}
-	if err := handler.renderer.Render(responseWriter, http.StatusOK, "storefront", view); err != nil {
-		handler.renderFailure(responseWriter, request, err)
-	}
-}
-
-func (handler *Handler) Search(responseWriter http.ResponseWriter, request *http.Request) {
-	current, cartQuantities, ok := handler.requestContext(responseWriter, request)
-	if !ok {
-		return
-	}
-	query := strings.TrimSpace(strings.Join(request.URL.Query()["q"], ","))
-	products := []Product{}
-	var err error
-	if query != "" {
-		products, err = handler.store.SearchProducts(request.Context(), query, handler.maxProductResults)
+func (handler *Handler) Storefront(maxPublicProductResults int64) http.HandlerFunc {
+	return func(responseWriter http.ResponseWriter, request *http.Request) {
+		current, cartQuantities, ok := handler.requestContext(responseWriter, request)
+		if !ok {
+			return
+		}
+		products, err := handler.store.ListProducts(request.Context(), maxPublicProductResults)
 		if err != nil {
 			handler.internalError(responseWriter, request, err)
 			return
 		}
-	}
 
-	resultSummary := "Enter a search term to find plushies."
-	if query != "" {
-		pluralSuffix := "s"
-		if len(products) == 1 {
-			pluralSuffix = ""
+		view := storefrontView{
+			Title:    "Bearly Secure",
+			Current:  current,
+			Products: makeProductCards(products, cartQuantities, csrfToken(current)),
 		}
-		resultSummary = fmt.Sprintf("%d result%s for “%s”", len(products), pluralSuffix, query)
+		if err := handler.renderer.Render(responseWriter, http.StatusOK, "storefront", view); err != nil {
+			handler.renderFailure(responseWriter, request, err)
+		}
 	}
-	view := searchView{
-		Title:         "Search",
-		Current:       current,
-		Query:         query,
-		ResultSummary: resultSummary,
-		Products:      makeProductCards(products, cartQuantities, csrfToken(current)),
-		HasProducts:   len(products) > 0,
-	}
-	if err := handler.renderer.Render(responseWriter, http.StatusOK, "search", view); err != nil {
-		handler.renderFailure(responseWriter, request, err)
+}
+
+func (handler *Handler) Search(maxPublicProductResults int64) http.HandlerFunc {
+	return func(responseWriter http.ResponseWriter, request *http.Request) {
+		current, cartQuantities, ok := handler.requestContext(responseWriter, request)
+		if !ok {
+			return
+		}
+		query := strings.TrimSpace(strings.Join(request.URL.Query()["q"], ","))
+		products := []Product{}
+		var err error
+		if query != "" {
+			products, err = handler.store.SearchProducts(request.Context(), query, maxPublicProductResults)
+			if err != nil {
+				handler.internalError(responseWriter, request, err)
+				return
+			}
+		}
+
+		resultSummary := "Enter a search term to find plushies."
+		if query != "" {
+			pluralSuffix := "s"
+			if len(products) == 1 {
+				pluralSuffix = ""
+			}
+			resultSummary = fmt.Sprintf("%d result%s for “%s”", len(products), pluralSuffix, query)
+		}
+		view := searchView{
+			Title:         "Search",
+			Current:       current,
+			Query:         query,
+			ResultSummary: resultSummary,
+			Products:      makeProductCards(products, cartQuantities, csrfToken(current)),
+			HasProducts:   len(products) > 0,
+		}
+		if err := handler.renderer.Render(responseWriter, http.StatusOK, "search", view); err != nil {
+			handler.renderFailure(responseWriter, request, err)
+		}
 	}
 }
 

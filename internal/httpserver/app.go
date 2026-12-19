@@ -99,7 +99,7 @@ func New(database *sql.DB, logger *logging.Logger, options Options) (*Applicatio
 		accountStore,
 		renderer,
 		logger,
-		unboundedPublicProductResults,
+		options.MaxPublicProductResults,
 	)
 	uploadHandler := uploads.NewHandler(
 		accountStore,
@@ -108,7 +108,7 @@ func New(database *sql.DB, logger *logging.Logger, options Options) (*Applicatio
 		logger,
 		options.EncryptionKeyring,
 		uploadDirectory,
-		defaultUploadBytes,
+		options.MaxUploadBytes,
 		options.DownloadSigningKey,
 		options.TrustedProxyHops,
 	)
@@ -123,7 +123,7 @@ func New(database *sql.DB, logger *logging.Logger, options Options) (*Applicatio
 		logger,
 		options.EncryptionKeyring,
 		filepath.Join(options.DataDirectory, "bulk-tax-documents"),
-		defaultUploadBytes,
+		options.MaxUploadBytes,
 	)
 	authenticationHandler := newAuthHandler(accountStore, mfaStore, passwordResetStore, renderer, logger, options.AppOrigin)
 	passkeyHandler, err := passkeys.NewHandler(
@@ -187,12 +187,14 @@ func New(database *sql.DB, logger *logging.Logger, options Options) (*Applicatio
 		},
 	})
 	dynamicMux := http.NewServeMux()
-	dynamicMux.HandleFunc("GET /{$}", storefrontHandler.Storefront)
-	dynamicMux.HandleFunc("GET /search", storefrontHandler.Search)
+	dynamicMux.HandleFunc("GET /{$}", storefrontHandler.Storefront(int64(options.MaxPublicProductResults)))
+	searchThrottle := SearchThrottle(renderer)
+	searchHandler := searchThrottle(http.HandlerFunc(storefrontHandler.Search(int64(options.MaxPublicProductResults))))
+	dynamicMux.Handle("GET /search", searchHandler)
 	dynamicMux.HandleFunc("GET /products/{id}", storefrontHandler.Product)
 	dynamicMux.HandleFunc("GET /api/account/orders", apiHandler.AccountOrders)
 	dynamicMux.HandleFunc("GET /api/orders/{id}", apiHandler.Order)
-	dynamicMux.Handle("GET /api/products", apiLimiter(http.HandlerFunc(apiHandler.Products)))
+	dynamicMux.Handle("GET /api/products", apiLimiter(http.HandlerFunc(apiHandler.Products(int64(options.MaxPublicProductResults)))))
 	dynamicMux.HandleFunc("GET /api/integrations/warehouse/orders", apiHandler.WarehouseOrders)
 	dynamicMux.Handle("POST /products/{id}/reviews", parseForm(options.MaxRequestBodyBytes, renderer)(http.HandlerFunc(reviewHandler.Create)))
 	dynamicMux.HandleFunc("GET /login", authenticationHandler.LoginPage)
