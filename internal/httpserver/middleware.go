@@ -27,7 +27,7 @@ type middleware func(http.Handler) http.Handler
 
 type contextKey string
 
-const uuidContextKey contextKey = "uuid-context-key"
+const requestIDContextKey contextKey = "uuid-context-key"
 
 func applyMiddleware(handler http.Handler, middlewareChain ...middleware) http.Handler {
 	for _, currentMiddleware := range slices.Backward(middlewareChain) {
@@ -331,16 +331,21 @@ func clientIPKeyWithTrustedProxies(trustedProxyHops int) func(*http.Request) str
 	}
 }
 
-func serverUUID() middleware {
+func assignRequestID() middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
 			id := uuid.NewV4()
 			responseWriter.Header().Set("X-Request-ID", id.String())
-			ctx := context.WithValue(request.Context(), uuidContextKey, id)
+			ctx := context.WithValue(request.Context(), requestIDContextKey, id)
 
 			next.ServeHTTP(responseWriter, request.WithContext(ctx))
 		})
 	}
+}
+
+func requestID(ctx context.Context) uuid.UUID {
+	identifier, _ := ctx.Value(requestIDContextKey).(uuid.UUID)
+	return identifier
 }
 
 func boolToInt64(value bool) int64 {

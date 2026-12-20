@@ -287,12 +287,13 @@ func New(database *sql.DB, logger *logging.Logger, options Options) (*Applicatio
 	mainMux.Handle("GET /shipping-widget.html", staticHandler)
 	mainMux.Handle("GET /shipping-widget.js", staticHandler)
 	mainMux.Handle("GET /product-photos/{filename}", staticHandler)
+	mainMux.HandleFunc("GET /.well-known/security.txt", secHandler)
 	mainMux.HandleFunc("POST /integrations/pawpal/webhook", pawPalHandler.Webhook)
 	mainMux.Handle("/", dynamicHandler)
 
 	handler := applyMiddleware(
 		mainMux,
-		serverUUID(),
+		assignRequestID(),
 		securityHeaders,
 		recoverPanics(logger, renderer),
 	)
@@ -314,4 +315,11 @@ func newStaticHandler(publicRoot *os.Root) http.Handler {
 		}
 		fileServer.ServeHTTP(responseWriter, request)
 	})
+}
+
+func secHandler(responseWriter http.ResponseWriter, request *http.Request) {
+
+	ts := time.Now().Add(180 * 24 * time.Hour).UTC().Format(time.RFC3339)
+	responseWriter.Header().Set("Content-Type", "text/plain")
+	_, _ = fmt.Fprint(responseWriter, "Contact: mailto:security@bearlysecure.example\nPolicy: https://bearlysecure.example/security-policy\nExpires: "+ts+"\n")
 }
